@@ -82,11 +82,13 @@ export default function GameScreen({
   const [midpointRewardCards, setMidpointRewardCards] = useState<Card[]>([]);
   const [showMidpointReward, setShowMidpointReward] = useState(false);
   const [pendingBlackjackCard, setPendingBlackjackCard] = useState<Card | null>(null);
+  const [wheelDismissedHand, setWheelDismissedHand] = useState(0);
   const aiThinkingRef = useRef(false);
   const previousPlayerScoreRef = useRef(game.player.score);
   const midpointRewardPendingRef = useRef(false);
 
   const discardCount = hasAbility(abilities, 'extra_discard') ? 3 : 2;
+  const wheelPending = !!game.wheelEffect && wheelDismissedHand !== game.handNumber;
   const sortedPlayerHand = useMemo(
     () =>
       sortCards(
@@ -119,6 +121,7 @@ export default function GameScreen({
 
   // ─── AI Discard ──────────────────────────────────────────────────────
   useEffect(() => {
+    if (wheelPending) return;
     if (game.phase !== 'discard' && game.phase !== 'peek_starter') return;
     if (aiThinkingRef.current) return;
     aiThinkingRef.current = true;
@@ -137,12 +140,15 @@ export default function GameScreen({
       aiThinkingRef.current = false;
     }, 600);
 
-    return () => clearTimeout(timer);
-  }, [game.phase]);
+    return () => {
+      clearTimeout(timer);
+      aiThinkingRef.current = false;
+    };
+  }, [game.phase, wheelPending]);
 
   // ─── AI Pegging ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (midpointRewardPendingRef.current || showMidpointReward) return;
+    if (wheelPending || midpointRewardPendingRef.current || showMidpointReward) return;
     if (game.phase !== 'pegging') return;
     if (game.winner) return;
     const pegging = game.pegging;
@@ -262,11 +268,12 @@ export default function GameScreen({
     game.phase,
     game.winner,
     showMidpointReward,
+    wheelPending,
   ]);
 
   // ─── Check pegging complete → show ──────────────────────────────────
   useEffect(() => {
-    if (midpointRewardPendingRef.current || showMidpointReward) return;
+    if (wheelPending || midpointRewardPendingRef.current || showMidpointReward) return;
     if (game.phase !== 'pegging') return;
     if (game.winner) return;
     const { playerCards, aiCards } = game.pegging;
@@ -277,7 +284,7 @@ export default function GameScreen({
       setGame(scored);
       setShowResult(true);
     }
-  }, [game.pegging.playerCards, game.pegging.aiCards, showMidpointReward]);
+  }, [game.pegging.playerCards, game.pegging.aiCards, showMidpointReward, wheelPending]);
 
   // ─── Handle player card selection during discard ─────────────────────
   const toggleSelectCard = (cardId: string) => {
@@ -414,15 +421,10 @@ export default function GameScreen({
         targetScore={target}
         roundIndex={roundIndex}
         abilities={game.abilities}
+        wheelEffect={wheelPending ? null : game.wheelEffect}
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        {game.wheelEffect && (
-          <WheelOfFortune
-            handNumber={game.handNumber}
-            effect={`${game.wheelEffect.name} — ${game.wheelEffect.description}`}
-          />
-        )}
         {/* AI Hand + Crib (crib to the right on wide screens) */}
         <View style={wideLayout ? styles.handAndCribRow : undefined}>
           <View style={[styles.section, wideLayout ? styles.handFlex : undefined]}>
@@ -728,6 +730,14 @@ export default function GameScreen({
           </View>
         )}
       </ScrollView>
+      {game.wheelEffect && wheelPending && (
+        <WheelOfFortune
+          handNumber={game.handNumber}
+          effect={game.wheelEffect}
+          visible
+          onContinue={() => setWheelDismissedHand(game.handNumber)}
+        />
+      )}
       <Modal
         transparent
         animationType="fade"

@@ -2,6 +2,7 @@ import { UnlockedAbilities } from '../game/abilities';
 import { createBoardState, type BoardId } from '../game/boards';
 import { createDeck, type Card, type Rank, type Suit } from '../game/cards';
 import { CardImprovements } from '../game/cardImprovements';
+import { WHEEL_EFFECTS } from '../game/abilityScoring';
 import {
   type TwoHandGameState,
   createInitialTwoHandGameState,
@@ -15,7 +16,8 @@ export type TwoHandE2EScenario =
   | 'pegging_score'
   | 'show_progression'
   | 'winning_go'
-  | 'loss_at_limit';
+  | 'loss_at_limit'
+  | 'wheel_of_fortune';
 
 export function createTwoHandGameStateForE2E(
   abilities: UnlockedAbilities,
@@ -26,7 +28,13 @@ export function createTwoHandGameStateForE2E(
   cardImprovements: CardImprovements = {},
 ): TwoHandGameState {
   let state: TwoHandGameState;
-  if (scenario === 'single_go')
+  if (scenario === 'wheel_of_fortune') {
+    const wheelAbilities = { ...abilities, wheel_of_fortune: 1 };
+    state = {
+      ...buildShowState(wheelAbilities, targetScore, boardId, handsLimit, 1),
+      wheelEffect: WHEEL_EFFECTS[4],
+    };
+  } else if (scenario === 'single_go')
     state = buildSingleGoState(abilities, targetScore, boardId, handsLimit);
   else if (scenario === 'double_go')
     state = buildDoubleGoState(abilities, targetScore, boardId, handsLimit);
@@ -57,7 +65,8 @@ export function getTwoHandE2EScenarioFromLocation(): TwoHandE2EScenario | null {
     scenario === 'pegging_score' ||
     scenario === 'show_progression' ||
     scenario === 'winning_go' ||
-    scenario === 'loss_at_limit'
+    scenario === 'loss_at_limit' ||
+    scenario === 'wheel_of_fortune'
     ? scenario
     : null;
 }
@@ -66,6 +75,11 @@ export function shouldDisableTwoHandBoardModalForE2E(): boolean {
   const search = (globalThis as { location?: { search?: string } }).location?.search;
   if (!search) return false;
   return new URLSearchParams(search).get('twoHandE2EDisableBoardModal') === '1';
+}
+
+export function shouldEnableClassicWheelForE2E(): boolean {
+  const search = (globalThis as { location?: { search?: string } }).location?.search;
+  return !!search && new URLSearchParams(search).get('classicE2EScenario') === 'wheel_of_fortune';
 }
 
 function card(rank: Rank, suit: Suit): Card {

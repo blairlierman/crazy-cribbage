@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ALL_ABILITIES, UnlockedAbilities } from '../game/abilities';
+import { WheelEffect } from '../game/abilityScoring';
 
 interface ScoreBoardProps {
   playerScore: number;
@@ -12,6 +13,7 @@ interface ScoreBoardProps {
   rightLabel?: string;
   modeLabel?: string;
   subLabel?: string;
+  wheelEffect?: WheelEffect | null;
 }
 
 export default function ScoreBoard({
@@ -24,6 +26,7 @@ export default function ScoreBoard({
   rightLabel = 'AI',
   modeLabel,
   subLabel,
+  wheelEffect,
 }: ScoreBoardProps) {
   const [tooltip, setTooltip] = useState<{ name: string; description: string } | null>(null);
 
@@ -89,10 +92,15 @@ export default function ScoreBoard({
               onPress={() => setTooltip({ name: token.name, description: token.description })}
               onLongPress={() => setTooltip({ name: token.name, description: token.description })}
               accessibilityRole="button"
-              accessibilityLabel={`${token.name}: ${token.description}`}
+              accessibilityLabel={`${token.name}: ${token.description}${token.id.startsWith('wheel_of_fortune-') && wheelEffect ? ` Current effect: ${wheelEffect.name} — ${wheelEffect.description}` : ''}`}
               accessibilityHint="Tap or long press to view ability description"
             >
               <Text style={styles.abilityEmoji}>{token.emoji}</Text>
+              {token.id.startsWith('wheel_of_fortune-') && wheelEffect && (
+                <Text style={styles.abilityEffect}>
+                  {wheelEffect.name} — {wheelEffect.description}
+                </Text>
+              )}
             </TouchableOpacity>
           ))}
         </View>
@@ -184,9 +192,17 @@ const styles = StyleSheet.create({
   },
   abilityToken: {
     padding: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   abilityEmoji: {
     fontSize: 20,
+  },
+  abilityEffect: {
+    color: '#FFD700',
+    fontSize: 12,
+    fontWeight: '700',
   },
   tooltipOverlay: {
     flex: 1,

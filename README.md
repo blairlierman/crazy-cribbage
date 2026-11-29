@@ -14,3 +14,6 @@ After winning a round, choose an ability for the rest of the run. In Classic,
 abilities benefit the player, not the AI; in Twin Hands, they benefit both
 controlled hands. Wheel of Fortune spins once per deal, displaying a scoring
 effect for that hand.
+The wheel opens after the board preview, spins to the chosen effect, and waits
+for Continue before play. The active effect remains beside its ability icon in
+the score banner.
