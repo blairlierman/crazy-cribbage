@@ -84,7 +84,7 @@ export function applyShowAbilityBonuses(
   if (hasAbility(abilities, 'flush_fund') && pointsFor(/^flush\b/i) > 0) add(2, 'Flush Fund');
   if (hasAbility(abilities, 'noble_jack') && pointsFor(/\bnobs\b/i) > 0) add(2, 'Noble Jack');
   if (isCrib && hasAbility(abilities, 'crib_builder')) add(2, 'Crib Builder');
-  if (!isCrib && base.total < 4 && hasAbility(abilities, 'safety_net')) add(2, 'Safety Net');
+  if (!isCrib && base.baseScore < 4 && hasAbility(abilities, 'safety_net')) add(2, 'Safety Net');
 
   const cards = [...hand, starter];
   const rankCounts = new Map<Card['rank'], number>();
@@ -114,7 +114,7 @@ export function applyShowAbilityBonuses(
     add(wheelEffect.points * Math.min(occurrences, 3), `Wheel of Fortune: ${wheelEffect.name}`);
   }
   if (total < 0) add(-total, 'Score floor');
-  return { total, breakdown };
+  return { total, baseScore: base.baseScore, breakdown };
 }
 
 export interface AbilityPeggingBonus {

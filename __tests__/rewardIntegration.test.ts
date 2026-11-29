@@ -137,6 +137,56 @@ describe('reward integration', () => {
     expect(twinResult.crib).toBe(scoreHand(crib, starter, true).total + 2);
   });
 
+  it('awards Safety Net based on the pre-improvement score in both modes', () => {
+    const hand = [
+      card('8', 'spades'),
+      card('8', 'hearts'),
+      card('2', 'clubs'),
+      card('4', 'diamonds'),
+    ];
+    const otherHand = [
+      card('8', 'diamonds'),
+      card('8', 'clubs'),
+      card('2', 'spades'),
+      card('4', 'clubs'),
+    ];
+    const starter = card('K', 'clubs');
+    const crib = [card('A'), card('3', 'hearts'), card('6', 'clubs'), card('Q', 'diamonds')];
+    const improvements = {
+      [hand[0].id]: 'eight_ball' as const,
+      [otherHand[0].id]: 'eight_ball' as const,
+    };
+    const base = scoreHand(hand, starter, false, improvements);
+    expect(base.baseScore).toBe(2);
+    expect(base.total).toBe(4);
+
+    const classic = createInitialGameState({ safety_net: 1 }, 999, 'player', improvements);
+    classic.player.hand = hand;
+    classic.ai.hand = otherHand;
+    classic.starter = starter;
+    classic.crib = crib;
+    const classicResult = scoreShow(classic).handResult!;
+    expect(classicResult.playerHand).toBe(6);
+    expect(classicResult.aiHand).toBe(4);
+    expect(classicResult.playerHandBreakdown).toContain('Safety Net (+2)');
+
+    const twin = createInitialTwoHandGameState(
+      { safety_net: 1 },
+      999,
+      'tavern_table',
+      3,
+      improvements,
+    );
+    twin.top.hand = hand;
+    twin.bottom.hand = otherHand;
+    twin.starter = starter;
+    twin.crib = crib;
+    const twinResult = scoreTwoHandShow(twin).handResult!;
+    expect(twinResult.topHand).toBe(6);
+    expect(twinResult.bottomHand).toBe(6);
+    expect(twinResult.cribBreakdown).not.toContain('Safety Net (+2)');
+  });
+
   it('rolls a fresh wheel effect each deal only while the ability is unlocked', () => {
     const random = jest.spyOn(Math, 'random');
     try {

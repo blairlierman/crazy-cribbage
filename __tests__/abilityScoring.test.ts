@@ -84,10 +84,14 @@ describe('ability scoring', () => {
     const hand = [c('J', 'clubs'), c('Q', 'hearts'), c('2', 'clubs'), c('4', 'hearts')];
     const starter = c('K', 'spades');
     const abilities: UnlockedAbilities = { safety_net: 1, crib_builder: 1, royal_treatment: 1 };
-    const low = { total: 3, breakdown: [{ points: 3, description: 'Runs (3 pts)' }] };
+    const low = { total: 3, baseScore: 3, breakdown: [{ points: 3, description: 'Runs (3 pts)' }] };
     expect(applyShowAbilityBonuses(low, hand, starter, false, abilities, null).total).toBe(8);
     expect(applyShowAbilityBonuses(low, hand, starter, true, abilities, null).total).toBe(8);
-    const four = { total: 4, breakdown: [{ points: 4, description: 'Runs (4 pts)' }] };
+    const four = {
+      total: 4,
+      baseScore: 4,
+      breakdown: [{ points: 4, description: 'Runs (4 pts)' }],
+    };
     expect(applyShowAbilityBonuses(four, hand, starter, false, abilities, null).total).toBe(7);
     expect(applyShowAbilityBonuses(low, hand, starter, false, null, null)).toEqual(low);
   });
@@ -124,7 +128,7 @@ describe('ability scoring', () => {
     const effect = WHEEL_EFFECTS[1];
     const hand = [c('2', 'clubs'), c('4', 'hearts'), c('6', 'clubs'), c('8', 'hearts')];
     const starter = c('K', 'spades');
-    const zero = { total: 0, breakdown: [] };
+    const zero = { total: 0, baseScore: 0, breakdown: [] };
     const abilities: UnlockedAbilities = { wheel_of_fortune: 1 };
     const result = applyShowAbilityBonuses(zero, hand, starter, false, abilities, effect);
     expect(result.total).toBe(0);

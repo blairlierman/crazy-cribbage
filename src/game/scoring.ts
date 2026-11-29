@@ -9,6 +9,7 @@ import {
 // Score a hand plus a starter card (show scoring)
 export interface ScoredHand {
   total: number;
+  baseScore: number;
   breakdown: ScoringDetail[];
 }
 
@@ -89,7 +90,7 @@ export function scoreHand(
     if (applies) add(2, `${improvement.name} (+2)`);
   }
 
-  return { total, breakdown };
+  return { total, baseScore, breakdown };
 }
 
 function countFifteens(cards: Card[], improvements: CardImprovements = {}): number {
