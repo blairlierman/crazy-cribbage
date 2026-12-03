@@ -12,6 +12,7 @@ import {
 import BoardView from '../components/BoardView';
 import CardView from '../components/CardView';
 import CardImprovementPicker from '../components/CardImprovementPicker';
+import WheelOfFortune from '../components/WheelOfFortune';
 import { ALL_ABILITIES, UnlockedAbilities, hasAbility } from '../game/abilities';
 import { BoardState } from '../game/boards';
 import { Card, sortCards } from '../game/cards';
@@ -20,6 +21,7 @@ import {
   CardImprovements,
   canPlayPeggingCard,
   getCardImprovement,
+  getPlayablePeggingValues,
   rollCardImprovementChoices,
 } from '../game/cardImprovements';
 import { GameMode, RoundConfig } from '../game/modes';
@@ -105,6 +107,7 @@ export default function TwoHandGameScreen({
   const [midpointRewardCards, setMidpointRewardCards] = useState<Card[]>([]);
   const [showMidpointReward, setShowMidpointReward] = useState(false);
   const [pendingBlackjackCard, setPendingBlackjackCard] = useState<Card | null>(null);
+  const [wheelDismissedHand, setWheelDismissedHand] = useState(0);
   const previousProgressRef = useRef(game.board.totalProgress);
   const midpointRewardPendingRef = useRef(false);
   const animationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,6 +118,7 @@ export default function TwoHandGameScreen({
   const activePeggingSeat = game.phase === 'pegging' ? getActivePeggingSeat(game) : null;
   const combinedScore = game.top.score + game.bottom.score;
   const handsLabel = `${game.handNumber}/${round.handsLimit}`;
+  const wheelPending = !!game.wheelEffect && wheelDismissedHand !== game.handNumber;
   const topCards = useMemo(
     () =>
       sortCards(game.phase === 'pegging' ? game.pegging.topCards : game.top.hand, handSortOrder),
@@ -131,14 +135,14 @@ export default function TwoHandGameScreen({
   const abilityTokens = useMemo(
     () =>
       ALL_ABILITIES.flatMap((ability) =>
-        Array.from({ length: abilities[ability.id] ?? 0 }, (_, index) => ({
+        Array.from({ length: game.abilities[ability.id] ?? 0 }, (_, index) => ({
           id: `${ability.id}-${index}`,
           name: ability.name,
           description: ability.description,
           emoji: ability.emoji,
         })),
       ),
-    [abilities],
+    [game.abilities],
   );
 
   useEffect(() => {
@@ -147,7 +151,12 @@ export default function TwoHandGameScreen({
       previousProgressRef.current < round.targetScore / 2 && progress >= round.targetScore / 2;
     previousProgressRef.current = progress;
     if (crossedHalfway && !midpointRewardShown) setMidpointRewardPending(true);
-    if (showRoundIntro || (!crossedHalfway && !midpointRewardPending) || midpointRewardShown)
+    if (
+      showRoundIntro ||
+      wheelPending ||
+      (!crossedHalfway && !midpointRewardPending) ||
+      midpointRewardShown
+    )
       return;
 
     setMidpointRewardShown(true);
@@ -163,6 +172,7 @@ export default function TwoHandGameScreen({
     midpointRewardShown,
     round.targetScore,
     showRoundIntro,
+    wheelPending,
   ]);
 
   useEffect(() => {
@@ -229,11 +239,12 @@ export default function TwoHandGameScreen({
   }, [game.handResult, game.phase]);
 
   useEffect(() => {
-    if (midpointRewardPendingRef.current || showMidpointReward) return;
+    if (wheelPending || midpointRewardPendingRef.current || showMidpointReward) return;
     if (game.phase !== 'pegging' || game.winner !== null || !isTwoHandPeggingComplete(game)) return;
-    const withLastCard = awardGoTwoHands(game, game.pegging.lastToPlay ?? 'top');
+    const withLastCard =
+      game.pegging.count > 0 ? awardGoTwoHands(game, game.pegging.lastToPlay ?? 'top') : game;
     setGame(withLastCard.phase === 'round_over' ? withLastCard : scoreTwoHandShow(withLastCard));
-  }, [game, showMidpointReward]);
+  }, [game, showMidpointReward, wheelPending]);
 
   useEffect(() => {
     return () => {
@@ -286,7 +297,7 @@ export default function TwoHandGameScreen({
     if (!canPlayPeggingCard(card, game.pegging.count, cardImprovements)) return;
     if (
       blackjackValue === undefined &&
-      getCardImprovement(cardImprovements, card)?.id === 'blackjack'
+      getPlayablePeggingValues(card, cardImprovements).length > 1
     ) {
       setPendingBlackjackCard(card);
       return;
@@ -301,7 +312,9 @@ export default function TwoHandGameScreen({
     setGame((current) => {
       const otherSeat: TwoHandSeat = activePeggingSeat === 'top' ? 'bottom' : 'top';
       if (!canSeatPlay(current, otherSeat)) {
-        const recipient = current.pegging.lastToPlay ?? otherSeat;
+        const recipient =
+          current.pegging.playedCards[current.pegging.playedCards.length - 1]?.playedBy ??
+          otherSeat;
         return resetTwoHandPegging(awardGoTwoHands(current, recipient), recipient);
       }
       return passPegging(current, activePeggingSeat);
@@ -519,10 +532,15 @@ export default function TwoHandGameScreen({
                   setAbilityTooltip({ name: token.name, description: token.description })
                 }
                 accessibilityRole="button"
-                accessibilityLabel={`${token.name}: ${token.description}`}
+                accessibilityLabel={`${token.name}: ${token.description}${token.id.startsWith('wheel_of_fortune-') && !wheelPending && game.wheelEffect ? ` Current effect: ${game.wheelEffect.name} — ${game.wheelEffect.description}` : ''}`}
                 accessibilityHint="Tap or long press to view ability description"
               >
                 <Text style={styles.abilityEmoji}>{token.emoji}</Text>
+                {token.id.startsWith('wheel_of_fortune-') && !wheelPending && game.wheelEffect && (
+                  <Text style={styles.abilityEffect}>
+                    {game.wheelEffect.name} — {game.wheelEffect.description}
+                  </Text>
+                )}
               </TouchableOpacity>
             ))}
           </View>
@@ -708,51 +726,63 @@ export default function TwoHandGameScreen({
         </Pressable>
       </Modal>
 
+      {game.wheelEffect && wheelPending && (
+        <WheelOfFortune
+          handNumber={game.handNumber}
+          effect={game.wheelEffect}
+          visible={!showRoundIntro}
+          onContinue={() => setWheelDismissedHand(game.handNumber)}
+        />
+      )}
+
       <Modal
         transparent
         animationType="fade"
         visible={
           !showRoundIntro &&
+          !wheelPending &&
           !showMidpointReward &&
           (!!game.handResult || game.phase === 'round_over')
         }
         onRequestClose={() => undefined}
       >
-        <View style={styles.resultModalOverlay}>
-          <View style={styles.resultBox}>
-            <Text style={styles.resultTitle}>Hand Results</Text>
-            {game.handResult ? (
-              <>
-                <Text style={styles.resultLine}>Top hand: +{game.handResult.topHand} pts</Text>
+        {(game.handResult || game.phase === 'round_over') && (
+          <View style={styles.resultModalOverlay}>
+            <View style={styles.resultBox}>
+              <Text style={styles.resultTitle}>Hand Results</Text>
+              {game.handResult ? (
+                <>
+                  <Text style={styles.resultLine}>Top hand: +{game.handResult.topHand} pts</Text>
+                  <Text style={styles.resultLine}>
+                    Bottom hand: +{game.handResult.bottomHand} pts
+                  </Text>
+                  <Text style={styles.resultLine}>Crib: +{game.handResult.crib} pts</Text>
+                  <Text style={styles.resultLine}>
+                    Combined this hand: +{game.handResult.combinedTotal} pts
+                  </Text>
+                </>
+              ) : (
                 <Text style={styles.resultLine}>
-                  Bottom hand: +{game.handResult.bottomHand} pts
+                  The round ended during pegging at {game.board.totalProgress}/{round.targetScore}.
                 </Text>
-                <Text style={styles.resultLine}>Crib: +{game.handResult.crib} pts</Text>
-                <Text style={styles.resultLine}>
-                  Combined this hand: +{game.handResult.combinedTotal} pts
+              )}
+
+              {game.phase === 'round_over' && (
+                <Text style={[styles.winnerText, game.winner ? styles.playerWon : styles.aiWon]}>
+                  {game.winner
+                    ? '🎉 Round cleared!'
+                    : `💀 Out of hands. Finished at ${game.board.totalProgress}/${round.targetScore}.`}
                 </Text>
-              </>
-            ) : (
-              <Text style={styles.resultLine}>
-                The round ended during pegging at {game.board.totalProgress}/{round.targetScore}.
-              </Text>
-            )}
+              )}
 
-            {game.phase === 'round_over' && (
-              <Text style={[styles.winnerText, game.winner ? styles.playerWon : styles.aiWon]}>
-                {game.winner
-                  ? '🎉 Round cleared!'
-                  : `💀 Out of hands. Finished at ${game.board.totalProgress}/${round.targetScore}.`}
-              </Text>
-            )}
-
-            <TouchableOpacity style={styles.btn} onPress={handleNext}>
-              <Text style={styles.btnText}>
-                {game.phase === 'round_over' ? 'Continue →' : 'Next Hand →'}
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.btn} onPress={handleNext}>
+                <Text style={styles.btnText}>
+                  {game.phase === 'round_over' ? 'Continue →' : 'Next Hand →'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        )}
       </Modal>
 
       {abilityTooltip && (
@@ -788,9 +818,15 @@ export default function TwoHandGameScreen({
       >
         <Pressable style={styles.blackjackOverlay}>
           <View style={styles.blackjackBox}>
-            <Text style={styles.blackjackTitle}>Blackjack</Text>
-            <Text style={styles.blackjackDescription}>Choose this Ace's value for pegging.</Text>
-            {[1, 11].map((value) => (
+            <Text style={styles.blackjackTitle}>
+              {pendingBlackjackCard &&
+                getCardImprovement(cardImprovements, pendingBlackjackCard)?.name}
+            </Text>
+            <Text style={styles.blackjackDescription}>Choose this card's value for pegging.</Text>
+            {(pendingBlackjackCard
+              ? getPlayablePeggingValues(pendingBlackjackCard, cardImprovements)
+              : []
+            ).map((value) => (
               <TouchableOpacity
                 key={value}
                 style={[styles.btn, game.pegging.count + value > 31 && styles.btnDisabled]}
@@ -946,9 +982,17 @@ const styles = StyleSheet.create({
   },
   abilityToken: {
     padding: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   abilityEmoji: {
     fontSize: 20,
+  },
+  abilityEffect: {
+    color: '#FFD700',
+    fontSize: 12,
+    fontWeight: '700',
   },
   scroll: {
     padding: 12,

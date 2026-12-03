@@ -13,6 +13,7 @@ import CardImprovementPicker from './src/components/CardImprovementPicker';
 import { appendTraceEvent, loadTraceEvents, type TraceEvent } from './src/store/traceLog';
 import { Card } from './src/game/cards';
 import { CardImprovementId, rollCardImprovementChoices } from './src/game/cardImprovements';
+import { shouldEnableClassicWheelForE2E } from './src/testing/twoHandE2EScenarios';
 import {
   RunState,
   RoundResult,
@@ -52,6 +53,9 @@ export default function App() {
 
   const handleStartRun = (mode: GameMode) => {
     const newRun = createInitialRunState(mode);
+    if (mode === 'classic' && shouldEnableClassicWheelForE2E()) {
+      newRun.abilities.wheel_of_fortune = 1;
+    }
     setRun(newRun);
     setCardRewardChoices(rollCardImprovementChoices(newRun.cardImprovements));
     setLastResult(null);

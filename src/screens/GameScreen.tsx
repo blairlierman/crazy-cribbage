@@ -12,6 +12,7 @@ import {
 import { aiChooseDiscards, aiChoosePeggingCard } from '../ai/aiLogic';
 import CardView from '../components/CardView';
 import ScoreBoard from '../components/ScoreBoard';
+import WheelOfFortune from '../components/WheelOfFortune';
 import { Card, cardValue, sortCards } from '../game/cards';
 import {
   GameState,
@@ -81,11 +82,13 @@ export default function GameScreen({
   const [midpointRewardCards, setMidpointRewardCards] = useState<Card[]>([]);
   const [showMidpointReward, setShowMidpointReward] = useState(false);
   const [pendingBlackjackCard, setPendingBlackjackCard] = useState<Card | null>(null);
+  const [wheelDismissedHand, setWheelDismissedHand] = useState(0);
   const aiThinkingRef = useRef(false);
   const previousPlayerScoreRef = useRef(game.player.score);
   const midpointRewardPendingRef = useRef(false);
 
   const discardCount = hasAbility(abilities, 'extra_discard') ? 3 : 2;
+  const wheelPending = !!game.wheelEffect && wheelDismissedHand !== game.handNumber;
   const sortedPlayerHand = useMemo(
     () =>
       sortCards(
@@ -118,6 +121,7 @@ export default function GameScreen({
 
   // ─── AI Discard ──────────────────────────────────────────────────────
   useEffect(() => {
+    if (wheelPending) return;
     if (game.phase !== 'discard' && game.phase !== 'peek_starter') return;
     if (aiThinkingRef.current) return;
     aiThinkingRef.current = true;
@@ -136,12 +140,15 @@ export default function GameScreen({
       aiThinkingRef.current = false;
     }, 600);
 
-    return () => clearTimeout(timer);
-  }, [game.phase]);
+    return () => {
+      clearTimeout(timer);
+      aiThinkingRef.current = false;
+    };
+  }, [game.phase, wheelPending]);
 
   // ─── AI Pegging ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (midpointRewardPendingRef.current || showMidpointReward) return;
+    if (wheelPending || midpointRewardPendingRef.current || showMidpointReward) return;
     if (game.phase !== 'pegging') return;
     if (game.winner) return;
     const pegging = game.pegging;
@@ -235,7 +242,7 @@ export default function GameScreen({
           );
           if (!playerCanPlayNow) {
             // Both can't play: go to last player, reset pile
-            const recipient = p.lastToPlay ?? 'player';
+            const recipient = p.playedCards[p.playedCards.length - 1]?.playedBy ?? 'player';
             let updated = awardGo(g, recipient);
             updated = resetPeggingPile(updated, recipient);
             aiThinkingRef.current = false;
@@ -261,22 +268,23 @@ export default function GameScreen({
     game.phase,
     game.winner,
     showMidpointReward,
+    wheelPending,
   ]);
 
   // ─── Check pegging complete → show ──────────────────────────────────
   useEffect(() => {
-    if (midpointRewardPendingRef.current || showMidpointReward) return;
+    if (wheelPending || midpointRewardPendingRef.current || showMidpointReward) return;
     if (game.phase !== 'pegging') return;
     if (game.winner) return;
     const { playerCards, aiCards } = game.pegging;
     if (playerCards.length === 0 && aiCards.length === 0) {
       // All cards played - last card goes to last player
-      const g = awardGo(game, game.pegging.lastToPlay ?? 'player');
-      const scored = scoreShow(g);
+      const g = game.pegging.count > 0 ? awardGo(game, game.pegging.lastToPlay ?? 'player') : game;
+      const scored = g.winner ? g : scoreShow(g);
       setGame(scored);
       setShowResult(true);
     }
-  }, [game.pegging.playerCards, game.pegging.aiCards, showMidpointReward]);
+  }, [game.pegging.playerCards, game.pegging.aiCards, showMidpointReward, wheelPending]);
 
   // ─── Handle player card selection during discard ─────────────────────
   const toggleSelectCard = (cardId: string) => {
@@ -320,7 +328,7 @@ export default function GameScreen({
     if (!canPlay) return;
     if (
       blackjackValue === undefined &&
-      getCardImprovement(cardImprovements, card)?.id === 'blackjack'
+      getPlayablePeggingValues(card, cardImprovements).length > 1
     ) {
       setPendingBlackjackCard(card);
       return;
@@ -339,7 +347,7 @@ export default function GameScreen({
       );
       if (!aiCanPlay) {
         // Both can't play; last player who played gets go
-        const recipient = p.lastToPlay ?? 'ai';
+        const recipient = p.playedCards[p.playedCards.length - 1]?.playedBy ?? 'ai';
         let updated = awardGo(g, recipient);
         updated = resetPeggingPile(updated, recipient);
         return updated;
@@ -413,6 +421,7 @@ export default function GameScreen({
         targetScore={target}
         roundIndex={roundIndex}
         abilities={game.abilities}
+        wheelEffect={wheelPending ? null : game.wheelEffect}
       />
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -721,6 +730,14 @@ export default function GameScreen({
           </View>
         )}
       </ScrollView>
+      {game.wheelEffect && wheelPending && (
+        <WheelOfFortune
+          handNumber={game.handNumber}
+          effect={game.wheelEffect}
+          visible
+          onContinue={() => setWheelDismissedHand(game.handNumber)}
+        />
+      )}
       <Modal
         transparent
         animationType="fade"
@@ -744,9 +761,15 @@ export default function GameScreen({
       >
         <Pressable style={styles.blackjackOverlay}>
           <View style={styles.blackjackBox}>
-            <Text style={styles.blackjackTitle}>Blackjack</Text>
-            <Text style={styles.blackjackDescription}>Choose this Ace's value for pegging.</Text>
-            {[1, 11].map((value) => (
+            <Text style={styles.blackjackTitle}>
+              {pendingBlackjackCard &&
+                getCardImprovement(cardImprovements, pendingBlackjackCard)?.name}
+            </Text>
+            <Text style={styles.blackjackDescription}>Choose this card's value for pegging.</Text>
+            {(pendingBlackjackCard
+              ? getPlayablePeggingValues(pendingBlackjackCard, cardImprovements)
+              : []
+            ).map((value) => (
               <TouchableOpacity
                 key={value}
                 style={[styles.btn, game.pegging.count + value > 31 && styles.btnDisabled]}
