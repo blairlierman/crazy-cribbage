@@ -2,35 +2,53 @@ name: Cleanup Branch Preview
 
 on:
   delete:
-  pull_request:
+  pull_request_target:
     types:
       - closed
 
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.event_name == 'delete' && format('preview-delete-{0}', github.event.ref) || format('preview-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: true
+
 jobs:
   cleanup:
     runs-on: ubuntu-latest
-    # For delete events use github.event.ref; for PR close use the head branch name
+    if: github.event_name != 'delete' || github.event.ref_type == 'branch'
     steps:
       - name: Resolve branch name
         id: branch
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DELETED_REF: ${{ github.event.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ "${{ github.event_name }}" = "delete" ]; then
-            RAW="${{ github.event.ref }}"
+          if [ "$EVENT_NAME" = "delete" ]; then
+            SAFE=$(printf '%s' "$DELETED_REF" | tr '/' '-' | tr -cd '[:alnum:]-_' | tr '[:upper:]' '[:lower:]')
+            if [[ "$SAFE" =~ ^pr-[0-9]+$ ]]; then
+              echo "Skipping reserved PR preview directory"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           else
-            RAW="${{ github.head_ref }}"
+            SAFE="pr-$PR_NUMBER"
           fi
-          SAFE=$(echo "$RAW" | tr '/' '-' | tr -cd '[:alnum:]-_' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$SAFE" ]; then
+            echo "Preview directory name is empty" >&2
+            exit 1
+          fi
           echo "name=$SAFE" >> "$GITHUB_OUTPUT"
 
       - name: Checkout default branch (for git tooling)
+        if: steps.branch.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
 
       - name: Remove branch preview directory
+        if: steps.branch.outputs.skip != 'true'
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -43,11 +61,13 @@ jobs:
             execSync('git config user.email "github-actions[bot]@users.noreply.github.com"');
 
             try {
-              execSync('git fetch origin gh-pages:gh-pages --depth=1');
-            } catch {
+              await github.rest.repos.getBranch({ ...context.repo, branch: 'gh-pages' });
+            } catch (error) {
+              if (error.status !== 404) throw error;
               console.log('gh-pages branch does not exist yet — nothing to clean up');
               return;
             }
+            execSync('git fetch origin gh-pages:gh-pages --depth=1');
 
             execSync('git worktree add /tmp/gh-pages gh-pages');
 

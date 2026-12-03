@@ -17,3 +17,14 @@ effect for that hand.
 The wheel opens after the board preview, spins to the chosen effect, and waits
 for Continue before play. The active effect remains beside its ability icon in
 the score banner.
+
+## Pull request previews
+
+PR checks run independently of the preview deployment, using the base branch's
+workflow with a read-only token, no secrets and no shared dependency cache.
+
+Before enabling the preview workflow, configure the `preview` environment under
+**Settings > Environments** with required maintainer reviewers. The deployment
+fails closed if no reviewers are configured. Review the PR code before approving:
+the deployment builds the PR with write access to this repository. An approved
+deployment updates a comment on the PR with its preview link.

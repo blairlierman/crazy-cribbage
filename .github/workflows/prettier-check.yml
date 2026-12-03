@@ -18,16 +18,11 @@ jobs:
   format:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout PR head
-        if: github.event_name == 'pull_request_target'
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-
-      - name: Checkout push commit
-        if: github.event_name == 'push'
-        uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
