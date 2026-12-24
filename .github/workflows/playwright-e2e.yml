@@ -1,7 +1,7 @@
 name: Playwright E2E
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -21,6 +21,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
@@ -55,59 +56,3 @@ jobs:
           path: playwright-report
           if-no-files-found: ignore
           retention-days: 14
-
-  comment:
-    needs: e2e
-    if: always() && needs.e2e.result != 'skipped' && github.event_name == 'pull_request_target' && !github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Comment on pull request with artifact links
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const marker = '<!-- playwright-e2e-artifacts -->';
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const issue_number = context.issue.number;
-            const runUrl = `https://github.com/${owner}/${repo}/actions/runs/${context.runId}`;
-            const artifactsUrl = `${runUrl}#artifacts`;
-            const body = [
-              marker,
-              '## Playwright E2E artifacts',
-              '',
-              `- Workflow run: [${context.workflow} #${context.runNumber}](${runUrl})`,
-              `- Artifacts: [View artifacts for this run](${artifactsUrl})`,
-              '- Artifacts from this run:',
-              '  - `playwright-test-results`',
-              '  - `playwright-report`',
-              '',
-              'Open the workflow run and download the artifacts from the **Artifacts** section.',
-            ].join('\n');
-
-            const { data: comments } = await github.rest.issues.listComments({
-              owner,
-              repo,
-              issue_number,
-              per_page: 100,
-            });
-
-            const existing = comments.find((comment) => comment.body?.includes(marker));
-
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number,
-                body,
-              });
-            }
