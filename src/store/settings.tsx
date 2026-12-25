@@ -1,5 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 export interface Settings {
   reduceMotion: boolean;
@@ -35,11 +43,12 @@ const SettingsContext = createContext<SettingsContextValue>({
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const changedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     void loadSettings().then((loaded) => {
-      if (!cancelled) setSettings(loaded);
+      if (!cancelled && !changedRef.current) setSettings(loaded);
     });
     return () => {
       cancelled = true;
@@ -47,6 +56,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setReduceMotion = useCallback((value: boolean) => {
+    changedRef.current = true;
     setSettings((current) => {
       const next = { ...current, reduceMotion: value };
       void saveSettings(next).catch(() => undefined);

@@ -102,7 +102,9 @@ export default function GameScreen({
 
   const countingActive =
     !!game.handResult && (showResult || game.phase === 'show' || game.phase === 'round_over');
-  const nonDealerKey = game.dealer === 'player' ? 'ai' : 'player';
+  // The dealer rotates when the show is scored, so game.dealer is this hand's non-dealer.
+  const nonDealerKey = game.dealer;
+  const dealerKey = game.dealer === 'player' ? 'ai' : 'player';
   const counting = useHandCounting(
     [
       {
@@ -113,9 +115,9 @@ export default function GameScreen({
             : game.handResult?.aiHandElements,
       },
       {
-        key: game.dealer,
+        key: dealerKey,
         elements:
-          game.dealer === 'player'
+          dealerKey === 'player'
             ? game.handResult?.playerHandElements
             : game.handResult?.aiHandElements,
       },
@@ -473,6 +475,7 @@ export default function GameScreen({
                       key={c.id}
                       card={c}
                       improvement={getCardImprovement(cardImprovements, c)}
+                      countingStep={counting.stepIndex}
                       counting={counting.countingIds.has(c.id)}
                       small
                     />
@@ -502,6 +505,7 @@ export default function GameScreen({
                     key={c.id + '-crib'}
                     card={c}
                     improvement={getCardImprovement(cardImprovements, c)}
+                    countingStep={counting.stepIndex}
                     counting={counting.countingIds.has(c.id)}
                     small
                     faceDown={game.phase === 'pegging'}
@@ -567,6 +571,7 @@ export default function GameScreen({
                     <CardView
                       card={game.starter}
                       improvement={getCardImprovement(cardImprovements, game.starter)}
+                      countingStep={counting.stepIndex}
                       counting={counting.countingIds.has(game.starter.id)}
                       small
                     />
@@ -632,6 +637,7 @@ export default function GameScreen({
                     improvement={getCardImprovement(cardImprovements, c)}
                     compact={compactHand}
                     compactWidth={compactCardWidth}
+                    countingStep={counting.stepIndex}
                     counting={counting.countingIds.has(c.id)}
                     selected={isSelected || isSwapSelected}
                     disabled={
@@ -671,6 +677,7 @@ export default function GameScreen({
                     key={c.id + '-crib'}
                     card={c}
                     improvement={getCardImprovement(cardImprovements, c)}
+                    countingStep={counting.stepIndex}
                     counting={counting.countingIds.has(c.id)}
                     small
                     faceDown={game.phase === 'pegging'}

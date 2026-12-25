@@ -172,6 +172,8 @@ test('Twin Hands scores both hands and advances to the next hand', async ({ page
   await expect(page.getByText(/Bottom hand: \+\d+ pts/)).toBeVisible();
   await expect(page.getByText(/Crib: \+\d+ pts/)).toBeVisible();
   await expect(page.getByText(/Combined this hand: \+\d+ pts/)).toBeVisible();
+  // Results dock at the bottom while counting animates, then centre in a modal.
+  await expect(page.getByText('Skip counting')).toBeHidden({ timeout: 30000 });
   const resultTitle = await page.getByText('Hand Results', { exact: true }).boundingBox();
   expect(resultTitle).not.toBeNull();
   expect(resultTitle!.y).toBeLessThan(400);

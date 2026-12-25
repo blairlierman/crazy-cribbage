@@ -24,6 +24,7 @@ interface CardViewProps {
   faceDown?: boolean;
   improvement?: CardImprovement | null;
   counting?: boolean;
+  countingStep?: number;
 }
 
 export default function CardView({
@@ -37,6 +38,7 @@ export default function CardView({
   faceDown = false,
   improvement,
   counting = false,
+  countingStep = 0,
 }: CardViewProps) {
   const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
   const [showImprovement, setShowImprovement] = useState(false);
@@ -46,13 +48,15 @@ export default function CardView({
   const highlight = counting && settings.reduceMotion;
 
   useEffect(() => {
+    // Restart from the resting position so cards shared by consecutive elements bounce again.
+    if (bounce) lift.setValue(0);
     Animated.spring(lift, {
       toValue: bounce ? -18 : 0,
       friction: 4,
       tension: 140,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [bounce, lift]);
+  }, [bounce, countingStep, lift]);
 
   if (faceDown) {
     return (

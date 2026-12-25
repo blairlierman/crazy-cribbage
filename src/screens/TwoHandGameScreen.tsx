@@ -238,13 +238,15 @@ export default function TwoHandGameScreen({
 
   const countingActive =
     !!game.handResult && (game.phase === 'show' || game.phase === 'round_over');
-  const nonDealerSeat: TwoHandSeat = game.dealer === 'top' ? 'bottom' : 'top';
+  // The dealer rotates when the show is scored, so game.dealer is this hand's non-dealer.
+  const nonDealerSeat: TwoHandSeat = game.dealer;
+  const dealerSeat: TwoHandSeat = game.dealer === 'top' ? 'bottom' : 'top';
   const seatElements = (seat: TwoHandSeat) =>
     seat === 'top' ? game.handResult?.topHandElements : game.handResult?.bottomHandElements;
   const counting = useHandCounting(
     [
       { key: nonDealerSeat, elements: seatElements(nonDealerSeat) },
-      { key: game.dealer, elements: seatElements(game.dealer) },
+      { key: dealerSeat, elements: seatElements(dealerSeat) },
       { key: 'crib', elements: game.handResult?.cribElements },
     ],
     countingActive,
@@ -446,6 +448,7 @@ export default function TwoHandGameScreen({
               improvement={getCardImprovement(cardImprovements, card)}
               compact={compactHand}
               compactWidth={compactCardWidth}
+              countingStep={counting.stepIndex}
               counting={counting.countingIds.has(card.id)}
               selected={selectedCards.includes(card.id) || swapSelected === card.id}
               disabled={
@@ -495,6 +498,50 @@ export default function TwoHandGameScreen({
   };
 
   const displayedBoard = boardAnimating ? boardPreview : game.board;
+
+  const resultsVisible =
+    !showRoundIntro &&
+    !wheelPending &&
+    !showMidpointReward &&
+    (!!game.handResult || game.phase === 'round_over');
+  const resultBox = (
+    <View style={styles.resultBox}>
+      <Text style={styles.resultTitle}>Hand Results</Text>
+      {game.handResult ? (
+        <>
+          <Text style={styles.resultLine}>Top hand: +{game.handResult.topHand} pts</Text>
+          <Text style={styles.resultLine}>Bottom hand: +{game.handResult.bottomHand} pts</Text>
+          <Text style={styles.resultLine}>Crib: +{game.handResult.crib} pts</Text>
+          <Text style={styles.resultLine}>
+            Combined this hand: +{game.handResult.combinedTotal} pts
+          </Text>
+        </>
+      ) : (
+        <Text style={styles.resultLine}>
+          The round ended during pegging at {game.board.totalProgress}/{round.targetScore}.
+        </Text>
+      )}
+
+      {game.phase === 'round_over' && (
+        <Text style={[styles.winnerText, game.winner ? styles.playerWon : styles.aiWon]}>
+          {game.winner
+            ? '🎉 Round cleared!'
+            : `💀 Out of hands. Finished at ${game.board.totalProgress}/${round.targetScore}.`}
+        </Text>
+      )}
+
+      {!counting.done && (
+        <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={counting.skip}>
+          <Text style={styles.btnText}>Skip counting</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity style={styles.btn} onPress={handleNext}>
+        <Text style={styles.btnText}>
+          {game.phase === 'round_over' ? 'Continue →' : 'Next Hand →'}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -581,6 +628,7 @@ export default function TwoHandGameScreen({
                 <CardView
                   card={game.starter}
                   improvement={getCardImprovement(cardImprovements, game.starter)}
+                  countingStep={counting.stepIndex}
                   counting={counting.countingIds.has(game.starter.id)}
                   small
                 />
@@ -613,6 +661,7 @@ export default function TwoHandGameScreen({
                     key={`crib-${card.id}`}
                     card={card}
                     improvement={getCardImprovement(cardImprovements, card)}
+                    countingStep={counting.stepIndex}
                     counting={counting.countingIds.has(card.id)}
                     small
                     faceDown={game.phase === 'swap' || game.phase === 'pegging'}
@@ -761,54 +810,18 @@ export default function TwoHandGameScreen({
         />
       )}
 
+      {resultsVisible && !counting.done && (
+        <View pointerEvents="box-none" style={styles.countingResultDock}>
+          {resultBox}
+        </View>
+      )}
       <Modal
         transparent
         animationType="fade"
-        visible={
-          !showRoundIntro &&
-          !wheelPending &&
-          !showMidpointReward &&
-          (!!game.handResult || game.phase === 'round_over')
-        }
+        visible={resultsVisible && counting.done}
         onRequestClose={() => undefined}
       >
-        {(game.handResult || game.phase === 'round_over') && (
-          <View style={styles.resultModalOverlay}>
-            <View style={styles.resultBox}>
-              <Text style={styles.resultTitle}>Hand Results</Text>
-              {game.handResult ? (
-                <>
-                  <Text style={styles.resultLine}>Top hand: +{game.handResult.topHand} pts</Text>
-                  <Text style={styles.resultLine}>
-                    Bottom hand: +{game.handResult.bottomHand} pts
-                  </Text>
-                  <Text style={styles.resultLine}>Crib: +{game.handResult.crib} pts</Text>
-                  <Text style={styles.resultLine}>
-                    Combined this hand: +{game.handResult.combinedTotal} pts
-                  </Text>
-                </>
-              ) : (
-                <Text style={styles.resultLine}>
-                  The round ended during pegging at {game.board.totalProgress}/{round.targetScore}.
-                </Text>
-              )}
-
-              {game.phase === 'round_over' && (
-                <Text style={[styles.winnerText, game.winner ? styles.playerWon : styles.aiWon]}>
-                  {game.winner
-                    ? '🎉 Round cleared!'
-                    : `💀 Out of hands. Finished at ${game.board.totalProgress}/${round.targetScore}.`}
-                </Text>
-              )}
-
-              <TouchableOpacity style={styles.btn} onPress={handleNext}>
-                <Text style={styles.btnText}>
-                  {game.phase === 'round_over' ? 'Continue →' : 'Next Hand →'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
+        <View style={styles.resultModalOverlay}>{resultBox}</View>
       </Modal>
 
       {abilityTooltip && (
@@ -1194,6 +1207,14 @@ const styles = StyleSheet.create({
     gap: 6,
     width: '100%',
     maxWidth: 420,
+  },
+  countingResultDock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    padding: 8,
   },
   resultModalOverlay: {
     flex: 1,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ScoringElement } from '../game/scoring';
 
 export interface CountingSection {
@@ -27,19 +27,25 @@ export function useHandCounting(
   stepMs = COUNT_STEP_MS,
 ) {
   const steps = useMemo(() => flattenCountingSteps(sections), [resetKey, active]);
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    setIndex(0);
-  }, [resetKey, active]);
+  const [progress, setProgress] = useState<{ key: unknown; index: number }>({
+    key: resetKey,
+    index: 0,
+  });
+  // Progress from a previous hand is ignored until the new sequence advances.
+  const index = progress.key === resetKey ? progress.index : 0;
 
   useEffect(() => {
     if (!active || index >= steps.length) return;
-    const timer = setTimeout(() => setIndex((current) => current + 1), stepMs);
+    const timer = setTimeout(() => setProgress({ key: resetKey, index: index + 1 }), stepMs);
     return () => clearTimeout(timer);
-  }, [active, index, steps.length, stepMs]);
+  }, [active, index, steps.length, stepMs, resetKey]);
+
+  const skip = useCallback(
+    () => setProgress({ key: resetKey, index: steps.length }),
+    [resetKey, steps.length],
+  );
 
   const current = active && index < steps.length ? steps[index] : null;
   const countingIds = useMemo(() => new Set(current?.element.cardIds ?? []), [current]);
-  return { current, countingIds, done: !active || index >= steps.length };
+  return { current, countingIds, stepIndex: index, skip, done: !active || index >= steps.length };
 }
