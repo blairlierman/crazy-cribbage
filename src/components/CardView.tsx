@@ -1,7 +1,17 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Card, suitSymbol } from '../game/cards';
 import { CardImprovement } from '../game/cardImprovements';
+import { useSettings } from '../store/settings';
 
 interface CardViewProps {
   card: Card;
@@ -13,6 +23,8 @@ interface CardViewProps {
   compactWidth?: number;
   faceDown?: boolean;
   improvement?: CardImprovement | null;
+  counting?: boolean;
+  countingStep?: number;
 }
 
 export default function CardView({
@@ -25,9 +37,26 @@ export default function CardView({
   compactWidth,
   faceDown = false,
   improvement,
+  counting = false,
+  countingStep = 0,
 }: CardViewProps) {
   const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
   const [showImprovement, setShowImprovement] = useState(false);
+  const { settings } = useSettings();
+  const lift = useRef(new Animated.Value(0)).current;
+  const bounce = counting && !settings.reduceMotion;
+  const highlight = counting && settings.reduceMotion;
+
+  useEffect(() => {
+    // Restart from the resting position so cards shared by consecutive elements bounce again.
+    if (bounce) lift.setValue(0);
+    Animated.spring(lift, {
+      toValue: bounce ? -18 : 0,
+      friction: 4,
+      tension: 140,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [bounce, countingStep, lift]);
 
   if (faceDown) {
     return (
@@ -84,11 +113,12 @@ export default function CardView({
   );
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.cardWrapper,
         small && styles.smallCardWrapper,
         compact && styles.compactCardWrapper,
+        { transform: [{ translateY: lift }] },
       ]}
     >
       {onPress ? (
@@ -111,6 +141,7 @@ export default function CardView({
                   height: (compactWidth * 85) / 60,
                 },
               selected && styles.selected,
+              highlight && styles.highlight,
               disabled && styles.disabled,
             ]}
           >
@@ -129,6 +160,7 @@ export default function CardView({
                 height: (compactWidth * 85) / 60,
               },
             selected && styles.selected,
+            highlight && styles.highlight,
             disabled && styles.disabled,
           ]}
         >
@@ -173,7 +205,7 @@ export default function CardView({
           </Pressable>
         </Modal>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -187,6 +219,11 @@ const styles = StyleSheet.create({
   },
   compactCardWrapper: {
     margin: 1,
+  },
+  highlight: {
+    borderColor: '#FFD700',
+    borderWidth: 3,
+    backgroundColor: '#FFF9C4',
   },
   card: {
     width: 60,

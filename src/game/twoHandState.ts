@@ -8,7 +8,7 @@ import {
 } from './abilityScoring';
 import { applyBoardScore, BoardState, createBoardState } from './boards';
 import { Card, cardValue, createDeck, shuffle } from './cards';
-import { scoreHand, scorePegging } from './scoring';
+import { scoreHand, scorePegging, ScoringElement } from './scoring';
 import {
   CardImprovements,
   canPlayPeggingCard,
@@ -60,6 +60,9 @@ export interface TwoHandHandResult {
   topHandBreakdown: string[];
   bottomHandBreakdown: string[];
   cribBreakdown: string[];
+  topHandElements?: ScoringElement[];
+  bottomHandElements?: ScoringElement[];
+  cribElements?: ScoringElement[];
   boardBefore: BoardState;
   boardAfter: BoardState;
   boardLog: string[];
@@ -488,6 +491,9 @@ export function scoreTwoHandShow(state: TwoHandGameState): TwoHandGameState {
   let topHandBreakdown: string[] = [];
   let bottomHandBreakdown: string[] = [];
   let cribBreakdown: string[] = [];
+  let topHandElements: ScoringElement[] = [];
+  let bottomHandElements: ScoringElement[] = [];
+  let cribElements: ScoringElement[] = [];
 
   const scoreSeatHand = (seat: TwoHandSeat) => {
     const base = scoreHand(state[seat].hand, state.starter!, false, state.cardImprovements);
@@ -504,10 +510,12 @@ export function scoreTwoHandShow(state: TwoHandGameState): TwoHandGameState {
     if (seat === 'top') {
       topHand = pts;
       topHandBreakdown = breakdown;
+      topHandElements = scored.elements ?? [];
       topScore += pts;
     } else {
       bottomHand = pts;
       bottomHandBreakdown = breakdown;
+      bottomHandElements = scored.elements ?? [];
       bottomScore += pts;
     }
   };
@@ -526,6 +534,7 @@ export function scoreTwoHandShow(state: TwoHandGameState): TwoHandGameState {
   );
   crib = scoredCrib.total;
   cribBreakdown = scoredCrib.breakdown.map((item) => item.description);
+  cribElements = scoredCrib.elements ?? [];
   if (dealer === 'top') topScore += crib;
   else bottomScore += crib;
 
@@ -557,6 +566,9 @@ export function scoreTwoHandShow(state: TwoHandGameState): TwoHandGameState {
       topHandBreakdown,
       bottomHandBreakdown,
       cribBreakdown,
+      topHandElements,
+      bottomHandElements,
+      cribElements,
       boardBefore,
       boardAfter,
       boardLog,

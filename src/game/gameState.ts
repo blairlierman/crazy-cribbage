@@ -1,5 +1,5 @@
 import { Card, cardValue, createDeck, shuffle } from './cards';
-import { scoreHand, scorePegging } from './scoring';
+import { scoreHand, scorePegging, ScoringElement } from './scoring';
 import { UnlockedAbilities, hasAbility, abilityStacks } from './abilities';
 import {
   WheelEffect,
@@ -62,6 +62,9 @@ export interface HandResult {
   playerHandBreakdown: string[];
   aiHandBreakdown: string[];
   cribBreakdown: string[];
+  playerHandElements?: ScoringElement[];
+  aiHandElements?: ScoringElement[];
+  cribElements?: ScoringElement[];
 }
 
 export interface GameState {
@@ -435,6 +438,9 @@ export function scoreShow(state: GameState): GameState {
   let playerHandBreakdown: string[] = [];
   let aiHandBreakdown: string[] = [];
   let cribBreakdown: string[] = [];
+  let playerHandElements: ScoringElement[] = [];
+  let aiHandElements: ScoringElement[] = [];
+  let cribElements: ScoringElement[] = [];
   let winner: 'player' | 'ai' | null = null;
 
   const scoreSideHand = (side: 'player' | 'ai') => {
@@ -454,11 +460,13 @@ export function scoreShow(state: GameState): GameState {
     if (side === 'player') {
       playerHandPts = pts;
       playerHandBreakdown = breakdown;
+      playerHandElements = scored.elements ?? [];
       playerScore += pts;
       if (playerScore >= state.targetScore) winner = 'player';
     } else {
       aiHandPts = pts;
       aiHandBreakdown = breakdown;
+      aiHandElements = scored.elements ?? [];
       aiScore += pts;
       if (aiScore >= state.targetScore) winner = 'ai';
     }
@@ -486,6 +494,7 @@ export function scoreShow(state: GameState): GameState {
     );
     cribPts = scored.total;
     cribBreakdown = scored.breakdown.map((b) => b.description);
+    cribElements = scored.elements ?? [];
 
     if (cribGoesToPlayer) {
       playerScore += cribPts;
@@ -508,6 +517,9 @@ export function scoreShow(state: GameState): GameState {
     playerHandBreakdown,
     aiHandBreakdown,
     cribBreakdown,
+    playerHandElements,
+    aiHandElements,
+    cribElements,
   };
 
   return {

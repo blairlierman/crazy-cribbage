@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { aiChooseDiscards, aiChoosePeggingCard } from '../ai/aiLogic';
 import CardView from '../components/CardView';
+import CountLabel from '../components/CountLabel';
+import { useHandCounting } from '../hooks/useHandCounting';
 import ScoreBoard from '../components/ScoreBoard';
 import WheelOfFortune from '../components/WheelOfFortune';
 import { Card, cardValue, sortCards } from '../game/cards';
@@ -97,6 +99,37 @@ export default function GameScreen({
       ),
     [game.phase, game.pegging.playerCards, game.player.hand, handSortOrder],
   );
+
+  const countingActive =
+    !!game.handResult && (showResult || game.phase === 'show' || game.phase === 'round_over');
+  // The dealer rotates when the show is scored, so game.dealer is this hand's non-dealer.
+  const nonDealerKey = game.dealer;
+  const dealerKey = game.dealer === 'player' ? 'ai' : 'player';
+  const counting = useHandCounting(
+    [
+      {
+        key: nonDealerKey,
+        elements:
+          nonDealerKey === 'player'
+            ? game.handResult?.playerHandElements
+            : game.handResult?.aiHandElements,
+      },
+      {
+        key: dealerKey,
+        elements:
+          dealerKey === 'player'
+            ? game.handResult?.playerHandElements
+            : game.handResult?.aiHandElements,
+      },
+      { key: 'crib', elements: game.handResult?.cribElements },
+    ],
+    countingActive,
+    game.handResult,
+  );
+  const countLabelFor = (key: string) =>
+    counting.current?.sectionKey === key ? (
+      <CountLabel label={counting.current.element.label} />
+    ) : null;
 
   useEffect(() => {
     const crossedHalfway =
@@ -442,6 +475,8 @@ export default function GameScreen({
                       key={c.id}
                       card={c}
                       improvement={getCardImprovement(cardImprovements, c)}
+                      countingStep={counting.stepIndex}
+                      counting={counting.countingIds.has(c.id)}
                       small
                     />
                   ))
@@ -451,6 +486,7 @@ export default function GameScreen({
             game.handResult?.aiHandBreakdown.length ? (
               <Text style={styles.handBreakdown}>{game.handResult.aiHandBreakdown.join(', ')}</Text>
             ) : null}
+            {countLabelFor('ai')}
           </View>
 
           {/* Crib — shown next to AI hand when AI owns it */}
@@ -469,6 +505,8 @@ export default function GameScreen({
                     key={c.id + '-crib'}
                     card={c}
                     improvement={getCardImprovement(cardImprovements, c)}
+                    countingStep={counting.stepIndex}
+                    counting={counting.countingIds.has(c.id)}
                     small
                     faceDown={game.phase === 'pegging'}
                   />
@@ -477,6 +515,7 @@ export default function GameScreen({
               {game.phase !== 'pegging' && game.handResult?.cribBreakdown.length ? (
                 <Text style={styles.handBreakdown}>{game.handResult.cribBreakdown.join(', ')}</Text>
               ) : null}
+              {countLabelFor('crib')}
             </View>
           ) : null}
         </View>
@@ -532,6 +571,8 @@ export default function GameScreen({
                     <CardView
                       card={game.starter}
                       improvement={getCardImprovement(cardImprovements, game.starter)}
+                      countingStep={counting.stepIndex}
+                      counting={counting.countingIds.has(game.starter.id)}
                       small
                     />
                   ) : (
@@ -596,6 +637,8 @@ export default function GameScreen({
                     improvement={getCardImprovement(cardImprovements, c)}
                     compact={compactHand}
                     compactWidth={compactCardWidth}
+                    countingStep={counting.stepIndex}
+                    counting={counting.countingIds.has(c.id)}
                     selected={isSelected || isSwapSelected}
                     disabled={
                       game.phase === 'pegging' &&
@@ -615,6 +658,7 @@ export default function GameScreen({
                 );
               })}
             </View>
+            {countLabelFor('player')}
           </View>
 
           {/* Crib — shown next to player hand when player owns it */}
@@ -633,6 +677,8 @@ export default function GameScreen({
                     key={c.id + '-crib'}
                     card={c}
                     improvement={getCardImprovement(cardImprovements, c)}
+                    countingStep={counting.stepIndex}
+                    counting={counting.countingIds.has(c.id)}
                     small
                     faceDown={game.phase === 'pegging'}
                   />
@@ -641,6 +687,7 @@ export default function GameScreen({
               {game.phase !== 'pegging' && game.handResult?.cribBreakdown.length ? (
                 <Text style={styles.handBreakdown}>{game.handResult.cribBreakdown.join(', ')}</Text>
               ) : null}
+              {countLabelFor('crib')}
             </View>
           ) : null}
         </View>

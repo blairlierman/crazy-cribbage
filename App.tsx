@@ -10,6 +10,7 @@ import RunCompleteScreen from './src/screens/RunCompleteScreen';
 import TwoHandGameScreen from './src/screens/TwoHandGameScreen';
 import SettingsButton from './src/components/SettingsButton';
 import CardImprovementPicker from './src/components/CardImprovementPicker';
+import { SettingsProvider } from './src/store/settings';
 import { appendTraceEvent, loadTraceEvents, type TraceEvent } from './src/store/traceLog';
 import { Card } from './src/game/cards';
 import { CardImprovementId, rollCardImprovementChoices } from './src/game/cardImprovements';
@@ -102,57 +103,59 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="light" />
-      <SettingsButton events={traceEvents} onClear={() => syncTraceEvents()} />
-      {screen === 'home' && <HomeScreen onStartRun={handleStartRun} onTrace={trace} />}
-      {screen === 'card_reward' && (
-        <CardImprovementPicker
-          cards={cardRewardChoices}
-          title="Run Started!"
-          subtitle="Choose a card and one improvement to keep for this run."
-          onChoose={handleChooseCardImprovement}
-        />
-      )}
-      {screen === 'game' &&
-        (run.mode === 'classic' ? (
-          <GameScreen
-            key={`${run.mode}-${run.currentRoundIndex}`}
-            abilities={run.abilities}
-            cardImprovements={run.cardImprovements}
-            onChooseCardImprovement={applyCardImprovement}
-            roundIndex={run.currentRoundIndex}
-            round={activeRound}
-            mode={run.mode}
-            onRoundComplete={handleRoundComplete}
-            onTrace={trace}
+    <SettingsProvider>
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="light" />
+        <SettingsButton events={traceEvents} onClear={() => syncTraceEvents()} />
+        {screen === 'home' && <HomeScreen onStartRun={handleStartRun} onTrace={trace} />}
+        {screen === 'card_reward' && (
+          <CardImprovementPicker
+            cards={cardRewardChoices}
+            title="Run Started!"
+            subtitle="Choose a card and one improvement to keep for this run."
+            onChoose={handleChooseCardImprovement}
           />
-        ) : (
-          <TwoHandGameScreen
-            key={`${run.mode}-${run.currentRoundIndex}`}
+        )}
+        {screen === 'game' &&
+          (run.mode === 'classic' ? (
+            <GameScreen
+              key={`${run.mode}-${run.currentRoundIndex}`}
+              abilities={run.abilities}
+              cardImprovements={run.cardImprovements}
+              onChooseCardImprovement={applyCardImprovement}
+              roundIndex={run.currentRoundIndex}
+              round={activeRound}
+              mode={run.mode}
+              onRoundComplete={handleRoundComplete}
+              onTrace={trace}
+            />
+          ) : (
+            <TwoHandGameScreen
+              key={`${run.mode}-${run.currentRoundIndex}`}
+              abilities={run.abilities}
+              cardImprovements={run.cardImprovements}
+              onChooseCardImprovement={applyCardImprovement}
+              roundIndex={run.currentRoundIndex}
+              round={activeRound}
+              mode={run.mode}
+              onRoundComplete={handleRoundComplete}
+              onTrace={trace}
+            />
+          ))}
+        {screen === 'round_complete' && lastResult && (
+          <RoundCompleteScreen
+            result={lastResult}
             abilities={run.abilities}
-            cardImprovements={run.cardImprovements}
-            onChooseCardImprovement={applyCardImprovement}
-            roundIndex={run.currentRoundIndex}
-            round={activeRound}
             mode={run.mode}
-            onRoundComplete={handleRoundComplete}
-            onTrace={trace}
+            rewardChoices={getModeConfig(run.mode).rounds[lastResult.roundIndex].rewardChoices}
+            onChooseAbility={handleChooseAbility}
           />
-        ))}
-      {screen === 'round_complete' && lastResult && (
-        <RoundCompleteScreen
-          result={lastResult}
-          abilities={run.abilities}
-          mode={run.mode}
-          rewardChoices={getModeConfig(run.mode).rounds[lastResult.roundIndex].rewardChoices}
-          onChooseAbility={handleChooseAbility}
-        />
-      )}
-      {screen === 'run_complete' && (
-        <RunCompleteScreen run={run} onStartNewRun={handleStartNewRun} />
-      )}
-    </SafeAreaView>
+        )}
+        {screen === 'run_complete' && (
+          <RunCompleteScreen run={run} onStartNewRun={handleStartNewRun} />
+        )}
+      </SafeAreaView>
+    </SettingsProvider>
   );
 }
 
