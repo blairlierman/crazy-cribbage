@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import BoardView from '../components/BoardView';
 import CardView from '../components/CardView';
+import CountLabel from '../components/CountLabel';
+import { useHandCounting } from '../hooks/useHandCounting';
 import CardImprovementPicker from '../components/CardImprovementPicker';
 import WheelOfFortune from '../components/WheelOfFortune';
 import { ALL_ABILITIES, UnlockedAbilities, hasAbility } from '../game/abilities';
@@ -234,6 +236,25 @@ export default function TwoHandGameScreen({
     };
   }, [autoOpenBoardModal, game.board, showRoundIntro]);
 
+  const countingActive =
+    !!game.handResult && (game.phase === 'show' || game.phase === 'round_over');
+  const nonDealerSeat: TwoHandSeat = game.dealer === 'top' ? 'bottom' : 'top';
+  const seatElements = (seat: TwoHandSeat) =>
+    seat === 'top' ? game.handResult?.topHandElements : game.handResult?.bottomHandElements;
+  const counting = useHandCounting(
+    [
+      { key: nonDealerSeat, elements: seatElements(nonDealerSeat) },
+      { key: game.dealer, elements: seatElements(game.dealer) },
+      { key: 'crib', elements: game.handResult?.cribElements },
+    ],
+    countingActive,
+    game.handResult,
+  );
+  const countLabelFor = (key: string) =>
+    counting.current?.sectionKey === key ? (
+      <CountLabel label={counting.current.element.label} />
+    ) : null;
+
   useEffect(() => {
     if (game.handResult || game.phase === 'round_over') setShowBoardModal(false);
   }, [game.handResult, game.phase]);
@@ -425,6 +446,7 @@ export default function TwoHandGameScreen({
               improvement={getCardImprovement(cardImprovements, card)}
               compact={compactHand}
               compactWidth={compactCardWidth}
+              counting={counting.countingIds.has(card.id)}
               selected={selectedCards.includes(card.id) || swapSelected === card.id}
               disabled={
                 game.phase === 'discard' || game.phase === 'peek_starter'
@@ -467,6 +489,7 @@ export default function TwoHandGameScreen({
             ).join(', ')}
           </Text>
         ) : null}
+        {countLabelFor(seat)}
       </View>
     );
   };
@@ -558,6 +581,7 @@ export default function TwoHandGameScreen({
                 <CardView
                   card={game.starter}
                   improvement={getCardImprovement(cardImprovements, game.starter)}
+                  counting={counting.countingIds.has(game.starter.id)}
                   small
                 />
               ) : (
@@ -589,6 +613,7 @@ export default function TwoHandGameScreen({
                     key={`crib-${card.id}`}
                     card={card}
                     improvement={getCardImprovement(cardImprovements, card)}
+                    counting={counting.countingIds.has(card.id)}
                     small
                     faceDown={game.phase === 'swap' || game.phase === 'pegging'}
                   />
@@ -598,6 +623,7 @@ export default function TwoHandGameScreen({
             {game.handResult?.cribBreakdown.length ? (
               <Text style={styles.handBreakdown}>{game.handResult.cribBreakdown.join(', ')}</Text>
             ) : null}
+            {countLabelFor('crib')}
           </View>
 
           <View style={[styles.logBox, styles.logBoxFlex]}>

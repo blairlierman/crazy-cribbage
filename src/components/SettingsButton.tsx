@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { useSettings } from '../store/settings';
 import { clearTraceEvents, exportTraceEvents, type TraceEvent } from '../store/traceLog';
 
 interface SettingsButtonProps {
@@ -9,6 +10,7 @@ interface SettingsButtonProps {
 
 export default function SettingsButton({ events, onClear }: SettingsButtonProps) {
   const [visible, setVisible] = useState(false);
+  const { settings, setReduceMotion } = useSettings();
   const [message, setMessage] = useState<string | null>(null);
 
   const handleExport = async () => {
@@ -46,6 +48,19 @@ export default function SettingsButton({ events, onClear }: SettingsButtonProps)
         <View style={styles.overlay}>
           <View style={styles.modal}>
             <Text style={styles.title}>Settings</Text>
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={styles.sectionTitle}>Reduce Motion</Text>
+                <Text style={styles.rowDescription}>
+                  Highlight cards instead of bouncing them while counting a hand.
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Reduce Motion"
+                value={settings.reduceMotion}
+                onValueChange={setReduceMotion}
+              />
+            </View>
             <Text style={styles.sectionTitle}>Trace Log</Text>
             <Text style={styles.description}>
               {events.length} event{events.length === 1 ? '' : 's'} recorded. This log stays on this
@@ -111,6 +126,9 @@ const styles = StyleSheet.create({
   },
   title: { color: '#FFD700', fontSize: 22, fontWeight: '700', marginBottom: 20 },
   sectionTitle: { color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, gap: 12 },
+  rowText: { flex: 1 },
+  rowDescription: { color: '#E3F2FD', lineHeight: 20 },
   description: { color: '#E3F2FD', lineHeight: 20, marginBottom: 18 },
   button: {
     backgroundColor: '#4CAF50',

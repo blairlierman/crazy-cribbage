@@ -5,6 +5,42 @@ function makeCard(rank: Card['rank'], suit: Card['suit'] = 'spades'): Card {
   return { rank, suit, id: `${rank}-${suit}` };
 }
 
+describe('scoreHand elements', () => {
+  it('lists each countable element with its cards and label', () => {
+    const hand = [
+      makeCard('5', 'hearts'),
+      makeCard('10', 'hearts'),
+      makeCard('J', 'clubs'),
+      makeCard('4', 'hearts'),
+    ];
+    const starter = makeCard('5', 'spades');
+    const result = scoreHand(hand, starter);
+    const elements = result.elements!;
+
+    expect(elements.reduce((sum, e) => sum + e.points, 0)).toBe(result.total);
+    const fifteen = elements.find((e) => e.label === '15 for 2' && e.cardIds.length === 2);
+    expect(fifteen!.cardIds.sort()).toEqual(['10-hearts', '5-hearts'].sort());
+    expect(elements.find((e) => e.label === 'Pair for 2')!.cardIds).toEqual([
+      '5-hearts',
+      '5-spades',
+    ]);
+  });
+
+  it('emits one element per run when ranks are duplicated', () => {
+    const hand = [
+      makeCard('3', 'hearts'),
+      makeCard('4', 'hearts'),
+      makeCard('5', 'clubs'),
+      makeCard('5', 'hearts'),
+    ];
+    const runs = scoreHand(hand, makeCard('K', 'spades')).elements!.filter((e) =>
+      e.label.startsWith('Run'),
+    );
+    expect(runs).toHaveLength(2);
+    expect(runs.every((r) => r.label === 'Run of 3 for 3' && r.cardIds.length === 3)).toBe(true);
+  });
+});
+
 describe('scoreHand', () => {
   it('scores a flush of 4', () => {
     const hand = [

@@ -1,6 +1,6 @@
 import { hasAbility, abilityStacks, UnlockedAbilities } from './abilities';
 import { Card } from './cards';
-import { PeggingScore, ScoredHand, ScoringDetail } from './scoring';
+import { PeggingScore, ScoredHand, ScoringDetail, ScoringElement } from './scoring';
 
 export interface WheelEffect {
   id:
@@ -63,10 +63,12 @@ export function applyShowAbilityBonuses(
   wheelEffect: WheelEffect | null,
 ): ScoredHand {
   const breakdown: ScoringDetail[] = [...base.breakdown];
+  const elements: ScoringElement[] = [...(base.elements ?? [])];
   let total = base.total;
   const add = (points: number, name: string) => {
     if (!points) return;
     total += points;
+    elements.push({ points, label: `${name} for ${points}`, cardIds: [] });
     breakdown.push({ points, description: `${name} (${points > 0 ? '+' : ''}${points})` });
   };
   const pointsFor = (pattern: RegExp) =>
@@ -114,7 +116,12 @@ export function applyShowAbilityBonuses(
     add(wheelEffect.points * Math.min(occurrences, 3), `Wheel of Fortune: ${wheelEffect.name}`);
   }
   if (total < 0) add(-total, 'Score floor');
-  return { total, baseScore: base.baseScore, breakdown };
+  return {
+    total,
+    baseScore: base.baseScore,
+    breakdown,
+    ...(base.elements ? { elements } : {}),
+  };
 }
 
 export interface AbilityPeggingBonus {
